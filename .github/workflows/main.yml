@@ -18,13 +18,25 @@ jobs:
           unzip -o *.zip
           cd keyfinder
           set +e
-          gradle build --no-daemon --console=plain 2>&1 | tee build.log
-          code=${PIPESTATUS[0]}
-          if [ $code -ne 0 ]; then
-            msg=$(grep -E -A3 "error:|What went wrong|Could not" build.log | head -n 40 | awk 'BEGIN{ORS="%0A"}1')
-            echo "::error::$msg"
-          fi
+          gradle build --no-daemon --console=plain > build.log 2>&1
+          code=$?
+          tail -n 60 build.log
+          {
+            echo "## Result: exit $code"
+            echo '```'
+            grep -n -E -A4 "error:|What went wrong|Could not" build.log | head -n 60
+            echo '```'
+            echo "### Last 25 lines"
+            echo '```'
+            tail -n 25 build.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
           exit $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-log
+          path: keyfinder/build.log
       - uses: actions/upload-artifact@v4
         with:
           name: keyfinder-jar
